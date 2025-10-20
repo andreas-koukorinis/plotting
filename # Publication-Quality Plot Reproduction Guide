@@ -1,0 +1,461 @@
+
+
+## Technical Specifications for Reproducing Plots
+
+### Required Packages and Versions
+
+```python
+# Core packages
+import pandas as pd           # v2.3.3
+import numpy as np            # v1.26.4
+import matplotlib.pyplot as plt  # v3.8.2
+import seaborn as sns         # v0.12.2
+import matplotlib.dates as mdates
+from matplotlib.patches import Patch
+```
+
+### Publication Style Configuration
+
+```python
+def set_publication_style():
+    """
+    Set publication-quality style for plots.
+    
+    Uses serif fonts (Times/Palatino) suitable for academic publications.
+    """
+    sns.set_context("paper")
+    sns.set(font='serif')
+    sns.set_style("white", {
+        "font.family": "serif",
+        "font.serif": ["Times", "Palatino", "serif"]
+    })
+
+# Apply before creating any plot
+set_publication_style()
+```
+
+### Color Palette
+
+```python
+# Consistent color scheme for clock types
+clock_colors = {
+    'tick': '#2E86AB',      # Dark blue
+    'trade': '#A23B72',     # Purple
+    'time': '#F18F01',      # Orange
+    'volume': '#06A77D'     # Green
+}
+
+# Additional colors for two-instrument comparison
+comparison_colors = {
+    'RX1': '#2E86AB',       # Dark blue (solid)
+    'OE1': '#A8DADC'        # Light blue (with hatching)
+}
+```
+
+### Figure Parameters
+
+```python
+# DPI settings
+DISPLAY_DPI = 150           # For notebook display
+SAVE_DPI = 300              # For saved files (publication quality)
+
+# Figure sizes (width, height in inches)
+FIGURE_SIZES = {
+    'timeline': (14, 8),     # Figure 1: Temporal coverage
+    'bar_chart': (10, 7),    # Figure 2: Overlap by type
+    'horizontal_bar': (10, 8), # Figure 3: Common dates
+    'multi_panel': (12, 12),  # Figure 4: Returns distribution
+    'grid_2x2': (14, 10)     # Figure 5: Feature distributions
+}
+
+# Layout parameters
+LAYOUT_PARAMS = {
+    'hspace': 0.35,          # Vertical spacing between subplots
+    'wspace': 0.35,          # Horizontal spacing between subplots
+    'rect': [0, 0, 1, 0.97]  # Tight layout rectangle (leave space for suptitle)
+}
+```
+
+### Line and Bar Styling
+
+```python
+# Bar chart parameters
+BAR_PARAMS = {
+    'alpha': 0.75,           # Transparency
+    'edgecolor': 'black',    # Bar edge color
+    'linewidth': 1.2,        # Bar edge thickness
+    'height': 0.7            # Bar height (for horizontal bars)
+}
+
+# Reference line parameters
+REFERENCE_LINE_PARAMS = {
+    'color': 'gray',
+    'linestyle': '--',       # Dashed
+    'linewidth': 0.8,
+    'alpha': 0.5
+}
+
+# Grid parameters
+GRID_PARAMS = {
+    'alpha': 0.25,
+    'linestyle': ':'         # Dotted
+}
+
+# Spine parameters
+SPINE_PARAMS = {
+    'linewidth': 1.2,
+    'visible_spines': ['left', 'bottom'],  # Only show left and bottom
+    'hidden_spines': ['top', 'right']       # Hide top and right
+}
+```
+
+### Text and Label Styling
+
+```python
+# Font sizes
+FONT_SIZES = {
+    'suptitle': 17,          # Overall figure title
+    'title': 15,             # Subplot titles
+    'subtitle': 13,          # Secondary titles
+    'axis_label': 12,        # X and Y axis labels
+    'tick_label': 11,        # Tick labels
+    'legend': 11,            # Legend text
+    'annotation': 10,        # Bar value labels
+    'stats_box': 10          # Statistics text boxes
+}
+
+# Font weights
+FONT_WEIGHTS = {
+    'title': 'bold',
+    'axis_label': 'bold',
+    'value_label': 'bold'
+}
+
+# Text box parameters (for statistics)
+TEXT_BOX_PARAMS = {
+    'boxstyle': 'round',
+    'facecolor': 'white',
+    'alpha': 0.8,
+    'edgecolor': 'gray'
+}
+```
+
+### Specific Plot Configurations
+
+#### **Figure 1: Temporal Coverage Timeline**
+
+```python
+fig, ax = plt.subplots(figsize=(14, 8), dpi=150)
+
+# Horizontal bars showing date ranges
+for idx, row in viz_df.iterrows():
+    color = clock_colors.get(row['clock_type'], '#666666')
+    start = mdates.date2num(row['first_date'])
+    end = mdates.date2num(row['last_date'])
+    duration = end - start
+    
+    ax.barh(idx, duration, left=start, height=0.7, 
+            color=color, alpha=0.75, edgecolor='black', linewidth=1.2)
+    
+    # Overlay text (white, centered)
+    ax.text(start + duration/2, idx, f'{row["overlap_pct"]:.1f}%', 
+            ha='center', va='center', fontweight='bold', 
+            fontsize=9, color='white')
+
+# Date axis formatting
+ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %Y'))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+plt.setp(ax.xaxis.get_majorticklabels(), rotation=45, ha='right', fontsize=11)
+
+# Reference line (horizontal at midpoint)
+ax.axhline(len(viz_df)/2, color='gray', linestyle='--', linewidth=0.8, alpha=0.5)
+
+# Remove top and right spines
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.spines['left'].set_linewidth(1.2)
+ax.spines['bottom'].set_linewidth(1.2)
+
+# Grid (subtle)
+ax.grid(axis='x', alpha=0.25, linestyle=':')
+
+# Legend with shadow
+legend_elements = [Patch(facecolor=clock_colors[ct], edgecolor='black', 
+                         label=ct.capitalize()) 
+                  for ct in ['tick', 'trade', 'time', 'volume']]
+ax.legend(handles=legend_elements, loc='lower right', fontsize=11, 
+         frameon=True, fancybox=True, shadow=True)
+
+# Save
+plt.tight_layout()
+plt.savefig('output.png', dpi=300, bbox_inches='tight')
+plt.savefig('output.pdf', bbox_inches='tight')
+```
+
+#### **Figure 2: Average Overlap by Clock Type**
+
+```python
+fig, ax = plt.subplots(figsize=(10, 7), dpi=150)
+
+# Horizontal bars with sorted data
+clock_type_stats = viz_df.groupby('clock_type')['overlap_pct'].mean().reset_index()
+clock_type_stats = clock_type_stats.sort_values('overlap_pct')
+colors = [clock_colors.get(ct, '#666666') for ct in clock_type_stats['clock_type']]
+
+bars = ax.barh(clock_type_stats['clock_type'], clock_type_stats['overlap_pct'],
+               color=colors, alpha=0.75, edgecolor='black', linewidth=1.5)
+
+# Value labels (right-aligned, outside bars)
+for bar in bars:
+    width = bar.get_width()
+    ax.text(width, bar.get_y() + bar.get_height()/2.,
+            f' {width:.1f}%', ha='left', va='center', 
+            fontweight='bold', fontsize=12)
+
+# Reference line at 50%
+ax.axvline(50, color='gray', linestyle='--', linewidth=1.0, alpha=0.6, 
+          label='50% threshold')
+
+# Styling
+ax.set_xlim(0, 110)
+ax.grid(axis='x', alpha=0.25, linestyle=':')
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+```
+
+#### **Figure 3: Common Dates Count**
+
+```python
+fig, ax = plt.subplots(figsize=(10, 8), dpi=150)
+
+# Horizontal bars
+y_pos = np.arange(len(viz_df))
+colors_list = [clock_colors.get(row['clock_type'], '#666666') 
+               for _, row in viz_df.iterrows()]
+
+bars = ax.barh(y_pos, viz_df['common_dates'], 
+               color=colors_list, alpha=0.75, 
+               edgecolor='black', linewidth=1.2)
+
+# Value labels
+for i, (bar, val) in enumerate(zip(bars, viz_df['common_dates'])):
+    ax.text(bar.get_width(), bar.get_y() + bar.get_height()/2.,
+            f' {int(val)}', ha='left', va='center', 
+            fontweight='bold', fontsize=10)
+
+# Reference line at median
+median_dates = viz_df['common_dates'].median()
+ax.axvline(median_dates, color='gray', linestyle='--', linewidth=1.0, 
+          alpha=0.6, label=f'Median = {int(median_dates)} days')
+```
+
+#### **Figure 4: Returns Distribution with Hatching**
+
+```python
+fig, axes = plt.subplots(3, 1, figsize=(12, 12), dpi=150)
+
+for idx, clock in enumerate(selected_clocks):
+    ax = axes[idx]
+    
+    # Overlapping histograms
+    bins = np.linspace(min_return, max_return, 50)
+    
+    # RX1 histogram (solid dark blue)
+    n1, bins1, patches1 = ax.hist(rx1_returns, bins=bins, alpha=0.6, 
+                                  color='#2E86AB', edgecolor='black', 
+                                  linewidth=1.2, label='RX1')
+    
+    # OE1 histogram (light blue with hatching)
+    n2, bins2, patches2 = ax.hist(oe1_returns, bins=bins, alpha=0.4, 
+                                  color='#A8DADC', edgecolor='#2E86AB', 
+                                  linewidth=1.2, label='OE1')
+    
+    # Add diagonal hatching to OE1
+    for patch in patches2:
+        patch.set_hatch('////')
+    
+    # Zero return reference line
+    ax.axvline(0, color='red', linestyle='--', linewidth=1.5, 
+              alpha=0.7, label='Zero return')
+    
+    # Statistics text box
+    stats_text = f'RX1: μ={rx1_mean:.3f}%, σ={rx1_std:.3f}%\nOE1: μ={oe1_mean:.3f}%, σ={oe1_std:.3f}%'
+    ax.text(0.98, 0.97, stats_text, transform=ax.transAxes,
+           fontsize=10, verticalalignment='top', horizontalalignment='right',
+           bbox=dict(boxstyle='round', facecolor='white', alpha=0.8, edgecolor='gray'))
+```
+
+#### **Figure 5: Feature Distributions (2×2 Grid)**
+
+```python
+fig, axes = plt.subplots(2, 2, figsize=(14, 10), dpi=150)
+
+# Histogram styling for each panel
+hist_params = {
+    'bins': 50,
+    'alpha': 0.7,
+    'edgecolor': 'black',
+    'linewidth': 1.2
+}
+
+# Panel colors
+panel_colors = ['#2E86AB', '#A23B72', '#F18F01', '#06A77D']
+
+# Reference lines (vertical)
+reference_lines = {
+    'zero': {'color': 'red', 'linestyle': '--', 'linewidth': 1.5, 'alpha': 0.7},
+    'mean': {'color': 'green', 'linestyle': '--', 'linewidth': 1.5, 'alpha': 0.7},
+    'threshold': {'color': 'orange', 'linestyle': ':', 'linewidth': 1.2, 'alpha': 0.7}
+}
+```
+
+### Save Parameters
+
+```python
+# Save with high quality
+plt.savefig(filepath, 
+           dpi=300,                    # High resolution
+           bbox_inches='tight',        # Crop whitespace
+           facecolor='white',          # White background
+           edgecolor='none')           # No border
+
+# Also save as vector format
+plt.savefig(filepath.replace('.png', '.pdf'), 
+           bbox_inches='tight')
+```
+
+### Complete Example: Minimal Working Code
+
+```python
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import matplotlib.dates as mdates
+from matplotlib.patches import Patch
+
+# Set publication style
+sns.set_context("paper")
+sns.set(font='serif')
+sns.set_style("white", {
+    "font.family": "serif",
+    "font.serif": ["Times", "Palatino", "serif"]
+})
+
+# Create figure
+fig, ax = plt.subplots(figsize=(14, 8), dpi=150)
+
+# Colors
+clock_colors = {
+    'tick': '#2E86AB', 'trade': '#A23B72', 
+    'time': '#F18F01', 'volume': '#06A77D'
+}
+
+# Plot bars
+ax.barh(y_pos, values, color=colors, alpha=0.75, 
+        edgecolor='black', linewidth=1.2)
+
+# Reference line
+ax.axhline(midpoint, color='gray', linestyle='--', 
+          linewidth=0.8, alpha=0.5)
+
+# Grid
+ax.grid(axis='x', alpha=0.25, linestyle=':')
+
+# Remove spines
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.spines['left'].set_linewidth(1.2)
+ax.spines['bottom'].set_linewidth(1.2)
+
+# Labels (bold)
+ax.set_xlabel('Label', fontsize=13, fontweight='bold')
+ax.set_ylabel('Label', fontsize=13, fontweight='bold')
+ax.set_title('Title\nSubtitle', fontsize=15, fontweight='bold', pad=20)
+
+# Legend with shadow
+ax.legend(fontsize=11, frameon=True, fancybox=True, shadow=True)
+
+# Save
+plt.tight_layout()
+plt.savefig('output.png', dpi=300, bbox_inches='tight')
+plt.savefig('output.pdf', bbox_inches='tight')
+plt.show()
+```
+
+### Hatching Pattern for Overlapping Histograms
+
+```python
+# Create two histograms
+n1, bins1, patches1 = ax.hist(data1, bins=50, alpha=0.6, 
+                              color='#2E86AB', edgecolor='black', 
+                              linewidth=1.2, label='Series 1')
+
+n2, bins2, patches2 = ax.hist(data2, bins=50, alpha=0.4, 
+                              color='#A8DADC', edgecolor='#2E86AB', 
+                              linewidth=1.2, label='Series 2')
+
+# Add diagonal hatching to second histogram
+for patch in patches2:
+    patch.set_hatch('////')
+```
+
+### Key Parameters Summary
+
+| Parameter | Value | Purpose |
+|-----------|-------|---------|
+| `dpi` (display) | 150 | Screen resolution |
+| `dpi` (save) | 300 | Publication quality |
+| `alpha` | 0.75 | Bar transparency |
+| `edgecolor` | 'black' | Bar outlines |
+| `linewidth` | 1.2 | Bar edge thickness |
+| `grid alpha` | 0.25 | Subtle gridlines |
+| `linestyle` (grid) | ':' | Dotted |
+| `linestyle` (ref) | '--' | Dashed |
+| `font family` | 'serif' | Academic style |
+| `font` | Times/Palatino | Standard fonts |
+| `bbox_inches` | 'tight' | Crop whitespace |
+
+### Date Axis Formatting
+
+```python
+# Format dates on x-axis
+ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %Y'))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+plt.setp(ax.xaxis.get_majorticklabels(), rotation=45, ha='right', fontsize=11)
+```
+
+### Statistics Text Box
+
+```python
+# Add text box with statistics
+stats_text = f'RX1: μ={mean1:.3f}%, σ={std1:.3f}%\nOE1: μ={mean2:.3f}%, σ={std2:.3f}%'
+ax.text(0.98, 0.97, stats_text, 
+       transform=ax.transAxes,
+       fontsize=10, 
+       verticalalignment='top', 
+       horizontalalignment='right',
+       bbox=dict(boxstyle='round', facecolor='white', 
+                alpha=0.8, edgecolor='gray'))
+```
+
+### Complete Checklist for Reproduction
+
+- [x] Import packages: pandas, numpy, matplotlib, seaborn
+- [x] Call `set_publication_style()` before plotting
+- [x] Use serif fonts (Times/Palatino)
+- [x] Set DPI to 150 (display) or 300 (save)
+- [x] Apply color palette from `clock_colors` dict
+- [x] Set `alpha=0.75` for bars
+- [x] Use `edgecolor='black', linewidth=1.2` for bar edges
+- [x] Add reference lines with dashed style (`--`)
+- [x] Apply grid with `alpha=0.25, linestyle=':'`
+- [x] Hide top and right spines
+- [x] Set spine linewidth to 1.2
+- [x] Use bold fonts for titles and labels
+- [x] Add hatching (`////`) for overlapping histograms
+- [x] Include legend with shadow
+- [x] Save as both PNG (300 DPI) and PDF
+- [x] Use `bbox_inches='tight'` when saving
+
+This specification provides everything needed to reproduce the exact same publication-quality plots!
